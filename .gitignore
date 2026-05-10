@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+*.whl
+
+# Virtual environment
+.venv/
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment & secrets
+.env
+.env.*
+*.secret
+credentials.*
+*_secret.*
+*.key
+*.pem
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# PyInstaller
+*.spec
+*.manifest
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+
+# pytest
+.pytest_cache/
+htmlcov/
+
+# Temporary
+tmp/
+temp/
+*.tmp
