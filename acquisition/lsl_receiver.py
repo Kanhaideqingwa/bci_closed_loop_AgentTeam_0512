@@ -320,7 +320,8 @@ class SimulatedLSLReceiver:
                 sample_rate=self.config.sample_rate,
                 channel_labels=self._channel_labels,
             )
-            self.ipc_bus.send_eeg(eeg_chunk, data, use_shm=True)
+            # self.ipc_bus.send_eeg(eeg_chunk, data, use_shm=True)
+            self.ipc_bus.send_eeg(eeg_chunk, data, use_shm=False)
             self._sample_count += n_samples
 
             # 模拟实时采集间隔

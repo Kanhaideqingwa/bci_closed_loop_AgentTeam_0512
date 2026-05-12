@@ -18,14 +18,14 @@ from typing import Dict, List, Tuple
 @dataclass
 class LSLConfig:
     """LSL 数据流接收配置"""
-    stream_name: str = "actiCHamp-Plus"         # 目标 LSL 流名称（支持子串模糊匹配）
+    stream_name: str = "actiCHamp 5002 25040553"         # 目标 LSL 流名称（支持子串模糊匹配）
     stream_type: str = "EEG"                    # 流类型
     buffer_duration_s: float = 10.0             # 环形缓冲区长度（秒）
     chunk_timeout_s: float = 0.1                # 拉取 chunk 的超时 (s)
     max_chunk_size: int = 512                   # 单批最大采样点数
     reconnect_interval_s: float = 2.0           # 断流后重连间隔 (s)
     channel_count: int = 32                     # 预期通道数
-    sample_rate: float = 1000.0                 # 预期采样率 (Hz)
+    sample_rate: float = 500.0                 # 预期采样率 (Hz)
     # 跨网段 / 虚拟网卡鲁棒性
     network_interface: str = ""                 # 指定网络接口（空=自动）
     resolve_timeout_s: float = 5.0              # 流解析超时
@@ -148,14 +148,14 @@ class UIConfig:
     """UI 可视化配置"""
     # —— 渲染 ——
     plot_update_interval_ms: int = 50           # 绘图刷新间隔 (ms)
-    waveform_display_s: float = 5.0             # 波形图显示时长 (秒)
+    waveform_display_s: float = 10.0             # 波形图显示时长 (秒)
     enable_antialiasing: bool = False           # 抗锯齿（高频渲染建议关闭）
     enable_downsampling: bool = True            # 启用 PyQtGraph 降采样
     downsampling_method: str = "peak"           # 降采样方法 (peak / mean / subpixel)
 
     # —— 布局 ——
-    channel_display_count: int = 16             # 瀑布图显示通道数
-    channel_offset_uv: float = 50.0             # 通道纵向偏移量 (μV)
+    channel_display_count: int = 32             # 瀑布图显示通道数
+    channel_offset_uv: float = 800.0             # 通道纵向偏移量 (μV)
 
     # —— 样式 ——
     bg_color: str = "#1a1a2e"                   # 背景色

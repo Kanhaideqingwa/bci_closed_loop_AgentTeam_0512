@@ -24,6 +24,7 @@ import numpy as np
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QSplitter, QStatusBar, QLabel, QMessageBox, QApplication,
+    QGroupBox, QRadioButton, QComboBox, QPushButton,
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPalette, QColor, QAction
@@ -101,6 +102,44 @@ class MainWindow(QMainWindow):
         monitor.setSizes([400, 400, 400, 400])
         main_layout.addWidget(monitor, 3)
 
+        # ==================== 新增：系统启动与模式选择面板 ====================
+        self.startup_group = QGroupBox("系统启动与模式选择")
+        startup_layout = QVBoxLayout()
+
+        self.radio_level = QRadioButton("关卡式游戏")
+        self.radio_dynamic = QRadioButton("动态连续游戏")
+        self.radio_dynamic.setChecked(True)
+
+        self.combo_level_games = QComboBox()
+        self.combo_level_games.addItems(["麻将匹配", "记忆翻牌", "迷宫解谜"])
+        self.combo_level_games.setEnabled(False)
+
+        self.combo_dynamic_games = QComboBox()
+        self.combo_dynamic_games.addItems(["赛车", "无尽跑酷"])
+
+        self.radio_level.toggled.connect(lambda: self.combo_level_games.setEnabled(self.radio_level.isChecked()))
+        self.radio_dynamic.toggled.connect(lambda: self.combo_dynamic_games.setEnabled(self.radio_dynamic.isChecked()))
+
+        self.btn_start_system = QPushButton("🚀 开启系统")
+        self.btn_start_system.setStyleSheet(
+            "background-color: #4CAF50; color: white; font-weight: bold; padding: 10px;")
+        self.btn_start_system.clicked.connect(self._on_start_system_clicked)
+
+        mode_layout1 = QHBoxLayout()
+        mode_layout1.addWidget(self.radio_level)
+        mode_layout1.addWidget(self.combo_level_games)
+        mode_layout2 = QHBoxLayout()
+        mode_layout2.addWidget(self.radio_dynamic)
+        mode_layout2.addWidget(self.combo_dynamic_games)
+
+        startup_layout.addLayout(mode_layout1)
+        startup_layout.addLayout(mode_layout2)
+        startup_layout.addWidget(self.btn_start_system)
+        self.startup_group.setLayout(startup_layout)
+
+        main_layout.addWidget(self.startup_group, 0)
+        # ====================================================================
+
         # —— Control Panel ———
         ctrl_splitter = QSplitter(Qt.Orientation.Horizontal)
 
@@ -122,17 +161,42 @@ class MainWindow(QMainWindow):
         ctrl_splitter.setSizes([220, 200, 280, 250, 200])
         main_layout.addWidget(ctrl_splitter, 1)
 
+        # ====== 新增：初始状态下冻结按钮 ======
+        self.calibration_panel.btn_start.setEnabled(False)
+        self.calibration_panel.btn_stop.setEnabled(False)
+        self.closed_loop_panel.btn_toggle.setEnabled(False)
+        # ======================================
+
         self._apply_dark_theme()
 
+    # def _apply_dark_theme(self):
+    #     """深色主题。"""
+    #     p = QPalette()
+    #     p.setColor(QPalette.ColorRole.Window, QColor(28, 28, 35))
+    #     p.setColor(QPalette.ColorRole.WindowText, QColor(220, 220, 220))
+    #     p.setColor(QPalette.ColorRole.Base, QColor(38, 38, 48))
+    #     p.setColor(QPalette.ColorRole.Text, QColor(220, 220, 220))
+    #     p.setColor(QPalette.ColorRole.Button, QColor(48, 48, 58))
+    #     p.setColor(QPalette.ColorRole.ButtonText, QColor(220, 220, 220))
+    #     p.setColor(QPalette.ColorRole.Highlight, QColor(60, 140, 220))
+    #     self.setPalette(p)
+
     def _apply_dark_theme(self):
-        """深色主题。"""
+        """将主题修改为浅色（白底黑字）。"""
         p = QPalette()
-        p.setColor(QPalette.ColorRole.Window, QColor(28, 28, 35))
-        p.setColor(QPalette.ColorRole.WindowText, QColor(220, 220, 220))
-        p.setColor(QPalette.ColorRole.Base, QColor(38, 38, 48))
-        p.setColor(QPalette.ColorRole.Text, QColor(220, 220, 220))
-        p.setColor(QPalette.ColorRole.Button, QColor(48, 48, 58))
-        p.setColor(QPalette.ColorRole.ButtonText, QColor(220, 220, 220))
+        # 整体窗口背景设为白色
+        p.setColor(QPalette.ColorRole.Window, QColor(255, 255, 255))
+        # 整体字体颜色设为黑色
+        p.setColor(QPalette.ColorRole.WindowText, QColor(0, 0, 0))
+        # 输入框、下拉框等组件的背景设为纯白或浅灰
+        p.setColor(QPalette.ColorRole.Base, QColor(245, 245, 245))
+        # 输入框、下拉框等组件内的字体设为黑色
+        p.setColor(QPalette.ColorRole.Text, QColor(0, 0, 0))
+        # 按钮背景设为浅灰
+        p.setColor(QPalette.ColorRole.Button, QColor(240, 240, 240))
+        # 按钮字体设为黑色
+        p.setColor(QPalette.ColorRole.ButtonText, QColor(0, 0, 0))
+        # 选中高亮颜色（可保持默认蓝色）
         p.setColor(QPalette.ColorRole.Highlight, QColor(60, 140, 220))
         self.setPalette(p)
 
@@ -149,6 +213,28 @@ class MainWindow(QMainWindow):
         reset_action = QAction("重置图表", self)
         reset_action.triggered.connect(self._reset_all_plots)
         view_menu.addAction(reset_action)
+
+    # ====== 新增：处理启动系统按钮点击 ======
+    def _on_start_system_clicked(self):
+        if self.radio_level.isChecked():
+            game_mode = "level"
+            game_name = self.combo_level_games.currentText()
+        else:
+            game_mode = "dynamic"
+            game_name = self.combo_dynamic_games.currentText()
+
+        self._send_cmd("start_system", {"game_mode": game_mode, "game_name": game_name})
+
+        self.btn_start_system.setText("✅ 系统已运行中...")
+        self.btn_start_system.setEnabled(False)
+        self.radio_level.setEnabled(False)
+        self.radio_dynamic.setEnabled(False)
+
+        # 解锁下方高级按钮
+        self.calibration_panel.btn_start.setEnabled(True)
+        self.calibration_panel.btn_stop.setEnabled(True)
+        self.closed_loop_panel.btn_toggle.setEnabled(True)
+    # ========================================
 
     # ═══════════════════════════════════════════════════════════
     # Worker 线程

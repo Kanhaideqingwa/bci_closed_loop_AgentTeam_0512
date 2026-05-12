@@ -116,6 +116,14 @@ class DSPProcess:
         self._last_loop_time = time.time()
         self._primary_feature: float = 0.5
         self._last_features: Dict[str, float] = {}
+
+        # ====== 新增：系统启动与游戏状态变量 ======
+        self.system_active = False
+        self.game_mode = "dynamic"
+        self.game_name = ""
+        self.level_states_buffer = []
+        # ==========================================
+
         # ZOH 伪迹保持
         self._zoh_features: Optional[Dict[str, float]] = None
 
@@ -214,6 +222,10 @@ class DSPProcess:
         logger.debug(f"UI 指令: {command} {params}")
 
         handlers = {
+            # ====== 新增两行启动与结算指令 ======
+            "start_system": lambda: self._on_start_system(params),
+            "level_end": lambda: self._on_level_end(params),
+            # ==================================
             "SHUTDOWN":              lambda: setattr(self, '_running', False),
             "set_spatial_filter":    lambda: self.preprocess.set_spatial_filter(params.get("type", "")),
             "set_controller":        lambda: self._switch_controller(params.get("type", "PID")),
@@ -235,6 +247,28 @@ class DSPProcess:
                 handler()
             except Exception:
                 logger.exception(f"处理指令 '{command}' 异常")
+
+    # ====== 新增：处理系统开启与关卡结束 ======
+    def _on_start_system(self, params: dict):
+        self.system_active = True
+        self.game_mode = params.get("game_mode", "dynamic")
+        self.game_name = params.get("game_name", "")
+        self.level_states_buffer.clear()
+        logger.info(f"系统闸门已开启！当前模式: {self.game_mode}, 游戏: {self.game_name}")
+
+    def _on_level_end(self, params: dict):
+        if self.game_mode == "level" and len(self.level_states_buffer) > 0:
+            level_mean_state = sum(self.level_states_buffer) / len(self.level_states_buffer)
+            logger.info(f"关卡结束！收集 {len(self.level_states_buffer)} 个点，平均脑状态: {level_mean_state:.3f}")
+            if self.engine.enabled:
+                ctrl_out = self.engine.step(level_mean_state)
+                if ctrl_out is not None:
+                    try:
+                        self.ipc_bus.send_control(ctrl_out)
+                    except Exception:
+                        pass
+            self.level_states_buffer.clear()
+    # ==========================================
 
     def _switch_controller(self, ctrl_type: str):
         try:
@@ -312,6 +346,11 @@ class DSPProcess:
             else:
                 continue
 
+            # ====== 新增：闸门未开启时，不处理数据 ======
+            if not self.system_active:
+                continue
+            # ============================================
+
             # 预处理
             try:
                 processed, is_clean = self.preprocess.process(raw_data)
@@ -349,8 +388,21 @@ class DSPProcess:
         buffer_data = self.ring_buffer.get_data(copy=False)
         sample_rate = self.config.lsl.sample_rate
 
+        # ==================== 新增的 4s 截取逻辑 ====================
+        # 计算 4 秒钟对应的采样点数 (例如 4s * 2000Hz = 8000 个点)
+        calc_window_s = 4.0
+        n_points = int(calc_window_s * sample_rate)
+
+        # 保护机制：如果当前缓冲区里还没攒够 4s 的数据，就拿现有的全部；如果攒够了，就只切出最右侧（最新）的 4s
+        if buffer_data.shape[1] > n_points:
+            window_data = buffer_data[:, -n_points:]
+        else:
+            window_data = buffer_data
+        # ==========================================================
+
         # —— 并行特征提取 ——
-        all_features = self.feature_scheduler.compute_all(buffer_data, sample_rate)
+        # all_features = self.feature_scheduler.compute_all(buffer_data, sample_rate)
+        all_features = self.feature_scheduler.compute_all(window_data, sample_rate)
         if not all_features:
             return
 
@@ -395,14 +447,29 @@ class DSPProcess:
             if self.calibration_sm.is_completed():
                 self._on_calibration_complete()
 
-        # —— 闭环控制 ——
+        # ================= 修改后的闭环控制逻辑 =================
         if self.engine.enabled:
-            ctrl_out = self.engine.step(self._primary_feature)
-            if ctrl_out is not None:
-                try:
-                    self.ipc_bus.send_control(ctrl_out)
-                except Exception:
-                    pass
+            if self.game_mode == "dynamic":
+                # 动态连续游戏：直接计算并下发
+                ctrl_out = self.engine.step(self._primary_feature)
+                if ctrl_out is not None:
+                    try:
+                        self.ipc_bus.send_control(ctrl_out)
+                    except Exception:
+                        pass
+            elif self.game_mode == "level":
+                # 关卡式游戏：静默收集，不下发
+                self.level_states_buffer.append(self._primary_feature)
+        # ========================================================
+
+        # # —— 闭环控制 ——
+        # if self.engine.enabled:
+        #     ctrl_out = self.engine.step(self._primary_feature)
+        #     if ctrl_out is not None:
+        #         try:
+        #             self.ipc_bus.send_control(ctrl_out)
+        #         except Exception:
+        #             pass
 
     # ═══════════════════════════════════════════════════════════
     # 标定完成 & 在线学习

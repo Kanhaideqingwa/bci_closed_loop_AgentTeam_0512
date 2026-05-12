@@ -329,6 +329,27 @@ class IPCMessageBus:
     # 便捷发送方法（各进程调用）
     # ═══════════════════════════════════════════════════════════
 
+    def __getstate__(self):
+        """
+        自定义序列化规则：在发送给子进程前，剔除无法 pickle 的对象。
+        """
+        state = self.__dict__.copy()
+        # 移除不可序列化的线程锁和本地缓存池
+        if '_shm_lock' in state:
+            del state['_shm_lock']
+        if '_shm_pool' in state:
+            del state['_shm_pool']
+        return state
+
+    def __setstate__(self, state):
+        """
+        自定义反序列化规则：在子进程中收到对象后，重新初始化这些本地属性。
+        """
+        self.__dict__.update(state)
+        import threading
+        self._shm_lock = threading.Lock()
+        self._shm_pool = {}
+
     def send_eeg(self, chunk: EEGChunk, data: Optional[np.ndarray] = None,
                  use_shm: bool = True):
         """
@@ -350,7 +371,8 @@ class IPCMessageBus:
             shm_name, shm = create_eeg_shm(data)
             chunk.shm_name = shm_name
             chunk.shm_shape = data.shape
-            chunk.shm_dtype = str(data.dtype)
+            # chunk.shm_dtype = str(data.dtype)
+            chunk.shm_dtype = "float32"
             with self._shm_lock:
                 self._shm_pool[shm_name] = shm
 
